@@ -114,13 +114,14 @@ let mapImage = null, mapFor = "";
 function drawMap() {
   const canvas = $("map"), w = canvas.clientWidth, h = canvas.clientHeight, d = devicePixelRatio || 1, c = canvas.getContext("2d"), a = +$("ax").value, b = +$("ay").value, N = 45;
   if (!w) return;
-  const key = [robot.id, age, history.length, a, b, [...off], theta()[0]].join();
+  const output = +$("output").value;
+  const key = [robot.id, age, history.length, a, b, output, [...off], theta()[0]].join();
   if (key !== mapFor) {
     mapFor = key; const n = mapNet(); for (const k of off) n.off[k] = 1;
     mapImage = new OffscreenCanvas(N, N); const m = mapImage.getContext("2d"), image = m.createImageData(N, N), input = new Float64Array(net.sizes[0]);
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
       input.fill(0); input[b] = 1 - (2 * y) / (N - 1); input[a] = (2 * x) / (N - 1) - 1;
-      const v = n.run(theta(), input)[0], k = Math.abs(v), to = v > 0 ? [201, 36, 27] : [23, 70, 199];
+      const v = n.run(theta(), input)[output], k = Math.abs(v), to = v > 0 ? [201, 36, 27] : [23, 70, 199];
       image.data.set([...to.map((t) => 255 + (t - 255) * k), 255], (y * N + x) * 4);
     }
     m.putImageData(image, 0, 0);
@@ -149,6 +150,10 @@ function paint() {
   $("robots").replaceChildren(...ROBOTS.map((r) => { const b = el("button", { textContent: r.name[lang], onclick: () => { store.set("robot", r.id); open(r.id); } }); b.setAttribute("aria-pressed", r === robot); return b; }));
   for (const [id, key] of [["slow", "slow"], ["left", robot.push.vertical ? "down" : "left"], ["right", robot.push.vertical ? "up" : "right"], ["other", "another"], ["h-rely", "rely"], ["p-rely", "relyText"], ["h-map", "map"], ["p-map", "mapText"], ["h-exam", "exam"], ["h-parts", "parts"], ["p-parts", "partsText"], ["h-out", "out"], ["copy", "copy"], ["save", "save"]]) $(id).textContent = say(key);
   $("p-exam").textContent = say(robot.id === "levitator" ? "examNone" : "examText"); $("map").setAttribute("aria-label", say("mapText"));
+  $("map-output").hidden = robot.outputs.length === 1;
+  $("l-output").textContent = say("mapOutput");
+  const output = $("output");
+  output.replaceChildren(...robot.outputs.map((o, i) => el("option", { value: i, textContent: o.label[lang], selected: i === output.selectedIndex })));
   const axes = (id, chosen) => $(id).replaceChildren(...robot.sensors.map((s, i) => el("option", { value: i, textContent: s.label[lang], selected: i === chosen })));
   axes("ax", 0); axes("ay", 1); ranges();
   $("parts").replaceChildren(...Object.entries(robot.slots).map(([slot, { label, default: first, type }]) => {
@@ -180,6 +185,7 @@ $("pause").onclick = () => { playing = !playing; status(); };
 $("slow").onclick = () => { slow = !slow; status(); };
 $("other").onclick = () => { newLife(); };
 $("age").oninput = () => { age = +$("age").value; samples = null; newLife(); status(); tell(); showFiles(); };
+$("output").onchange = drawMap;
 $("age").onchange = () => test();
 $("size").oninput = status;
 $("ax").onchange = $("ay").onchange = () => { ranges(); drawMap(); };
